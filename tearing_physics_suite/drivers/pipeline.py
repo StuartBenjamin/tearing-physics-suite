@@ -214,11 +214,12 @@ def fill_codes(combined_xr, other_xr, rtol=SAME_DRAW_RTOL):
     comparisons redone. Both must come from the same draw: other_xr's n among combined_xr's, and every variable without
     'code' (surfaces, surface terms, inputs) equal where both have it, to rtol of its largest value (same NaNs;
     non-floats exactly), RDCON's run times aside; else ValueError. Variables without 'code', and the grids that only
-    round-off moves (to rtol), are combined_xr's. Above SAME_DRAW_RTOL, the largest relative difference is in
+    round-off moves (to SAME_DRAW_RTOL), are combined_xr's. Above SAME_DRAW_RTOL, the largest relative difference is in
     attrs['same_draw_rel_diff']."""
     def same_grid(d):
         a, b = combined_xr[d].values, other_xr[d].values
-        return a.dtype.kind == 'f' and a.shape == b.shape and np.all(abs(a - b) <= rtol * np.max(abs(a), initial=0.0))
+        return (a.dtype.kind == 'f' and a.shape == b.shape
+                and np.all(abs(a - b) <= SAME_DRAW_RTOL * np.max(abs(a), initial=0.0)))
 
     def rel_diff(v):
         a, b = xr.align(combined_xr[v], other_xr[v], join='inner')
