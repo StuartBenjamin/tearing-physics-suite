@@ -213,8 +213,13 @@ def fill_codes(combined_xr, other_xr, rtol=SAME_DRAW_RTOL):
     them there, e.g. a STRIDE-only draw's NaN RDCON Delta'; combined_xr's other n stay as they are), and the cross-code
     comparisons redone. Both must come from the same draw: other_xr's n among combined_xr's, and every variable without
     'code' (surfaces, surface terms, inputs) equal where both have it, to rtol of its largest value (same NaNs;
-    non-floats exactly), RDCON's run times aside; else ValueError. Variables without 'code' are combined_xr's. Above
-    SAME_DRAW_RTOL, the largest relative difference is in attrs['same_draw_rel_diff']."""
+    non-floats exactly), RDCON's run times aside; else ValueError. Variables without 'code', and the grids that only
+    round-off moves (to rtol), are combined_xr's. Above SAME_DRAW_RTOL, the largest relative difference is in
+    attrs['same_draw_rel_diff']."""
+    def same_grid(d):
+        a, b = combined_xr[d].values, other_xr[d].values
+        return a.dtype.kind == 'f' and a.shape == b.shape and np.all(abs(a - b) <= rtol * np.max(abs(a), initial=0.0))
+
     def rel_diff(v):
         a, b = xr.align(combined_xr[v], other_xr[v], join='inner')
         if a.dtype.kind not in 'fc' or b.dtype.kind not in 'fc':
@@ -229,6 +234,10 @@ def fill_codes(combined_xr, other_xr, rtol=SAME_DRAW_RTOL):
         return ds.sel(code=list(ordered_codes(dict.fromkeys(ds.code.values.tolist(), True))))
     if not set(other_xr.nn.values) <= set(combined_xr.nn.values):
         raise ValueError(f'fill_codes: not the same draw (n {other_xr.nn.values} not among the draw\'s)')
+    # the concat's outer join would keep both copies of such a grid (a rebuilt i-file, another node type; W4 code
+    # checks from 11-19 on: psi_N_Zeff 257 -> 512 points, and the compile failed on them, CGE 11-28)
+    other_xr = other_xr.assign_coords({d: combined_xr[d].values for d in combined_xr.indexes
+                                       if d in other_xr.indexes and same_grid(d)})
     diffs = {v: rel_diff(v) for v in combined_xr.data_vars if v in other_xr and 'code' not in combined_xr[v].dims
              and '_across_' not in v and v not in ('cpu_time', 'wall_time')}
     worst = sorted(((d, v) for v, d in diffs.items() if d > rtol), reverse=True)

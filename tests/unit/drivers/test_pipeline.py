@@ -143,3 +143,6 @@ def test_fill_codes_at_some_n(monkeypatch):
     with pytest.raises(ValueError, match=r'Wc 6\.\de-02'):                       # the size is in the message
         pl.fill_codes(draw, other(wc=(7., 8.5)))
     xr.testing.assert_identical(pl.fill_codes(draw, other(wc=(7., 8. * (1 + 1e-12)))).Wc, draw.Wc)   # round-off
+    on_grid = draw.assign_coords(psi_n=[0., .5, 1.])                  # a grid round-off moves: the draw's, once
+    filled = pl.fill_codes(on_grid, other().assign_coords(psi_n=[0., .5 * (1 + 1e-12), 1.]))
+    xr.testing.assert_identical(filled.psi_n, on_grid.psi_n)
