@@ -1124,7 +1124,8 @@ def compile_shot(study, shot, cfg=None, finalize=False, mb_per_chunk=10, batch=3
     again from the .nc). A shot leased elsewhere is skipped (None), and one unchanged since its last compile
     (_fingerprint) is not read again.
     With ``finalize``, new draws are rechunked. With a code check, a draw with a killed code waits until its check has
-    filled it or is final (see _check_case)."""
+    filled it or is final (see _check_case). An 'ok' draw whose .nc is gone (cleaned where it was compiled before, or
+    not copied with its record) is left out and counted, not read."""
     import xarray as xr
 
     from tearing_physics_suite.drivers.multi_run import (
@@ -1155,21 +1156,26 @@ def compile_shot(study, shot, cfg=None, finalize=False, mb_per_chunk=10, batch=3
             fingerprint = _fingerprint(study, cfg, shot, last.get('jobs', []))      # before any record is read
             if last.get('fingerprint') == fingerprint and (os.path.exists(zpath) or os.path.exists(published)):
                 return state
+            draws = _shot_draws(study, cfg, shot, code_check)
             zipped = None if os.path.exists(zpath) else published_keys(zpath)
             if os.path.exists(zpath):
                 truncate_zarr_store(zpath, 'run_idx', len(state['compiled']))
             elif zipped is not None:
                 state['compiled'] = zipped
             elif state['compiled']:
+                if not all(os.path.exists(draws[k][0]) for k in state['compiled'] if k in draws):
+                    print(f'compile: shot {shot}: store gone and its draws cleaned (sealed): left as it is', flush=True)
+                    return state
                 state = dict(compiled=[], broken=[], signature=None)
             seen = set(state['compiled']) | set(state['broken'])
-            draws = _shot_draws(study, cfg, shot, code_check)
             check = code_check_config(cfg)
             codes = study_codes(cfg['tps_kwargs'], check['codes'] if code_check else ())
             spot = None if code_check else spot_config(cfg)
             flag = not code_check and (check or {}).get('flag')
             held = [] if code_check or not check else [k for k in draws if k not in seen and _awaits_fill(*draws[k])]
             new = sorted(k for k in draws if k not in seen and k not in held)
+            gone = [k for k in new if not os.path.exists(draws[k][0])]
+            new = [k for k in new if k not in gone]
             if new and zipped is not None:
                 unzip_store(zpath)
             for i in range(0, len(new), batch):
@@ -1214,7 +1220,8 @@ def compile_shot(study, shot, cfg=None, finalize=False, mb_per_chunk=10, batch=3
         if q.owns('leases', lease, owner):
             q.drop('leases', lease)
     print(f'compile: shot {shot}: {len(new)} new draw(s), {len(state["compiled"])} in the store, '
-          f'{len(state["broken"])} broken, {len(held)} awaiting a code-check fill', flush=True)
+          f'{len(state["broken"])} broken, {len(held)} awaiting a code-check fill, {len(gone)} without their .nc',
+          flush=True)
     return state
 
 
