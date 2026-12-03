@@ -212,6 +212,34 @@ def test_compile_repairs_an_interrupted_append(study, monkeypatch):
     np.testing.assert_array_equal(ds.Delta_prime.isel(nn=0, code=0, r=0).values, [0.0, 1.0, 2.0])
 
 
+def test_compile_leaves_out_ok_draws_without_their_nc(study, monkeypatch, capsys):
+    """An 'ok' draw whose .nc is gone (cleaned elsewhere, not copied; CGP 12-03, PM 163799) is counted, not read."""
+    uid = _record(study, 100, 1500, selected=(0, 1, 2, 3))
+    st.feed(study)
+    _fake_pipeline(monkeypatch, {})
+    st.run_item(study, f'{uid}.c0')
+    os.remove(os.path.join(study, '100', 'tps', uid, 'draws', '1.nc'))
+    assert st.compile_shot(study, 100)['compiled'] == [f'{uid}_0']
+    assert '1 without their .nc' in capsys.readouterr().out
+
+
+def test_compile_leaves_a_cleaned_shot_whose_store_is_gone(study, monkeypatch, capsys):
+    """A shot cleaned (its store and draw files removed) while a compile pass still holds it (CGE 12-03, W4 c002
+    160335: a clean in publish_while sealed it, another worker came back to it): left as it is, nothing read."""
+    uid = _record(study, 100, 1500, selected=(0, 1))
+    st.feed(study)
+    _fake_pipeline(monkeypatch, {})
+    st.run_item(study, f'{uid}.c0')
+    st.compile_shot(study, 100)
+    spath = os.path.join(os.path.dirname(st.shot_store(study, 100)), 'compile_state.json')
+    state = fq.read_json(spath)
+    shutil.rmtree(st.shot_store(study, 100))
+    for c in (0, 1):
+        os.remove(os.path.join(study, '100', 'tps', uid, 'draws', f'{c}.nc'))
+    assert st.compile_shot(study, 100) == state == fq.read_json(spath)
+    assert 'store gone and its draws cleaned' in capsys.readouterr().out
+
+
 def test_compile_completes_a_rechunk_killed_in_its_swap(study, monkeypatch):
     """A compile killed in rechunk_store's swap (W4 idle rule, OOM): while the old store is removed (it left a store
     without zarr.json, GroupNotFoundError in the next compile), or between the renames. The next compile completes it."""
