@@ -1286,6 +1286,8 @@ def study_shots(study):
 def cmd_compile(a):
     """Every shot, those leased elsewhere (another worker's) last: with --finalize they are retried until compiled
     (a dead lease is stolen once stale)."""
+    if a.batch < 1:
+        raise SystemExit(f'compile --batch {a.batch}: at least 1 draw per append')
     cfg = load_config(a.study)
     left = list(a.shots or study_shots(a.study))
     while True:

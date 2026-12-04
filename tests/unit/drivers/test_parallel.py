@@ -362,6 +362,8 @@ def test_compile_batch_sets_the_draws_per_append(study, monkeypatch):
                         lambda ds, *a, **k: sizes.append(ds.sizes['run_idx']) or add(ds, *a, **k))
     st.main(['compile', '--study', study, '--batch', '2'])
     assert sizes == [2, 1]
+    with pytest.raises(SystemExit, match='at least 1'):           # 0 crashed in range(), < 0 compiled nothing (MC)
+        st.main(['compile', '--study', study, '--batch', '0'])
 
 
 def test_compile_stops_when_its_lease_is_taken_over(study, monkeypatch):
