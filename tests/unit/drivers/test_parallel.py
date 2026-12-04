@@ -334,6 +334,21 @@ def test_compile_finalize_takes_free_shots_first_then_a_dead_lease(study, monkey
     assert re.findall(r'compile: shot (\d+): 1 new', capsys.readouterr().out) == ['101', '100']
 
 
+def test_compile_batch_sets_the_draws_per_append(study, monkeypatch):
+    """compile --batch: draws per store append (CGP 12-03: appends cost file operations per variable, not per draw)."""
+    from tearing_physics_suite.drivers import zarr_store
+    uid = _record(study, 100, 1500, selected=(0, 1, 2))
+    st.feed(study)
+    _fake_pipeline(monkeypatch, {})
+    st.run_item(study, f'{uid}.c0')
+    st.run_item(study, f'{uid}.c1')
+    sizes, add = [], zarr_store.add_to_zarr_store
+    monkeypatch.setattr(zarr_store, 'add_to_zarr_store',
+                        lambda ds, *a, **k: sizes.append(ds.sizes['run_idx']) or add(ds, *a, **k))
+    st.main(['compile', '--study', study, '--batch', '2'])
+    assert sizes == [2, 1]
+
+
 def test_compile_stops_when_its_lease_is_taken_over(study, monkeypatch):
     """A compile whose lease was taken over (it stalled past STALE_S) writes nothing and leaves the new owner's lease."""
     from tearing_physics_suite.physics import global_quantities as gq

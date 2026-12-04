@@ -1285,7 +1285,8 @@ def cmd_compile(a):
     cfg = load_config(a.study)
     left = list(a.shots or study_shots(a.study))
     while True:
-        left = [s for s in left if compile_shot(a.study, s, cfg, finalize=a.finalize, code_check=a.code_check) is None]
+        left = [s for s in left
+                if compile_shot(a.study, s, cfg, finalize=a.finalize, batch=a.batch, code_check=a.code_check) is None]
         if not (a.finalize and left):
             return
         time.sleep(fq.Queue(qroot(a.study, a.code_check)).HEARTBEAT_S)
@@ -1421,6 +1422,8 @@ def main(argv=None):
     p = add('compile', cmd_compile)
     p.add_argument('--shots', type=int, nargs='*')
     p.add_argument('--finalize', action='store_true', help='rechunk the stores')
+    p.add_argument('--batch', type=int, default=256, help='draws per store append (each costs a few file operations '
+                   'per variable; 256: ~2x faster than 32 on Engaging scratch, ~1 GB more memory)')
     p = add('join-n', cmd_join_n, code_check=False)
     p.add_argument('--more-n', nargs='+', required=True, help='studies of the same draws at further n')
     p.add_argument('--out', required=True, help='study dir for the joined shot stores')

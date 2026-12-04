@@ -32,7 +32,7 @@ Other parallel helpers: `mre_recompute.recompute_mre_hyperparams` (chunks of run
 python -m tearing_physics_suite.drivers.parallel init    --study S --config cfg.json   # pins settings + build
 python -m tearing_physics_suite.drivers.parallel feed    --study S                     # bouquet records -> items
 python -m tearing_physics_suite.drivers.parallel work    --study S --workers W         # one per node (srun)
-python -m tearing_physics_suite.drivers.parallel compile --study S [--finalize]        # per-shot zarr stores
+python -m tearing_physics_suite.drivers.parallel compile --study S [--finalize] [--batch N]   # per-shot zarr stores, N draws per append (256)
 python -m tearing_physics_suite.drivers.parallel status  --study S [-v] [--json f]
 python -m tearing_physics_suite.drivers.parallel stop|drain|undrain --study S
 ```
