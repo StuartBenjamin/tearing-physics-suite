@@ -43,6 +43,7 @@ import numpy as np
 
 from tearing_physics_suite.drivers import fsqueue as fq
 from tearing_physics_suite.utils import (
+    CODE_FAILED,
     CODE_KILLED,
     CODE_SKIPPED,
     CODE_WALL_S,
@@ -778,6 +779,7 @@ def _run_draw(it, cfg, kwargs, ddir, eq, prof, attempt, wd, run_case, spot=None,
     CODE_WALL_S.clear()
     CODE_KILLED.clear()
     CODE_SKIPPED.clear()
+    CODE_FAILED.clear()
     try:
         if cfg.get('tau_e') and kwargs.get('energy_confinement_time') is None:
             raise LookupError(f"no {cfg['tau_e']['variable']} for shot {it['shot']} at {it['t_ms']} ms")
@@ -816,6 +818,8 @@ def _run_draw(it, cfg, kwargs, ddir, eq, prof, attempt, wd, run_case, spot=None,
         rec['code_killed'] = dict(CODE_KILLED)
     if CODE_SKIPPED:
         rec['code_skipped'] = dict(CODE_SKIPPED)
+    if CODE_FAILED:
+        rec['code_failed'] = dict(CODE_FAILED)
     rec['wall_s'] = round(time.time() - rec['started'], 1)
     rec['other_wall_s'] = round(rec['wall_s'] - sum(rec['code_wall_s'].values()) - rec.get('spot_wall_s', 0.0), 1)
     fq.write_json(stat, rec)
@@ -1329,8 +1333,8 @@ def open_study(study, shots=None, code_check=False):
 
 def draw_status(study, cfg=None, code_check=False):
     """Counts of draw (code-check and 'fill ...') statuses per shot (and of records with code_killed, code_skipped,
-    code_filled, ifile_rebuilt, with the rebuilds' summed ifile_rebuild_s), and failure signatures with counts and an
-    example."""
+    code_failed, code_filled, ifile_rebuilt, with the rebuilds' summed ifile_rebuild_s), and failure signatures with
+    counts and an example."""
     cfg = cfg or load_config(study)
     per_shot, sigs = {}, {}
     for kind in ('.codes', '.fill') if code_check else ('',):
@@ -1338,7 +1342,7 @@ def draw_status(study, cfg=None, code_check=False):
             r = fq.read_json(p) or {}
             c = per_shot.setdefault(r.get('shot'), collections.Counter())
             c[f"{'fill ' if kind == '.fill' else ''}{r.get('status')}"] += 1
-            c.update(k for k in ('code_killed', 'code_skipped', 'code_filled') if k in r)
+            c.update(k for k in ('code_killed', 'code_skipped', 'code_failed', 'code_filled') if k in r)
             if 'ifile_rebuild_s' in r:                                  # summed: status gives the mean
                 c.update(ifile_rebuilt=1, ifile_rebuild_s=r['ifile_rebuild_s'])
             if r.get('status') not in ('ok', 'running'):

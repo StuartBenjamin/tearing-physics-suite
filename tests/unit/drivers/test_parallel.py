@@ -14,7 +14,7 @@ from tearing_physics_suite.analysis.shot_data import open_shot
 from tearing_physics_suite.drivers import fsqueue as fq
 from tearing_physics_suite.drivers import multi_run, profile_read
 from tearing_physics_suite.drivers import parallel as st
-from tearing_physics_suite.utils import CODE_KILLED, CODE_SKIPPED
+from tearing_physics_suite.utils import CODE_FAILED, CODE_KILLED, CODE_SKIPPED
 
 
 def _record(study, shot, t_ms, variant='base', status='done', selected=(0, 1, 2, 3, 4)):
@@ -85,7 +85,8 @@ def _run_dataset(c, n_r=3):
 
 def _fake_pipeline(monkeypatch, behaviour):
     """read_bouquet_archive / run_case stand-ins; behaviour[count] is None (ok), an exception, 'none', 'killed' (STRIDE
-    killed: NaN, in CODE_KILLED), 'skipped' (STRIDE not started: also in CODE_SKIPPED) or 'nzero' (STRIDE's nzero)."""
+    killed: NaN, in CODE_KILLED), 'skipped' (STRIDE not started: also in CODE_SKIPPED), 'failed' (STRIDE ended without
+    its output: left out, in CODE_FAILED) or 'nzero' (STRIDE's nzero)."""
     def read(path, draw_counts=None, eqdsk_out_dir=None, **kw):
         os.makedirs(eqdsk_out_dir, exist_ok=True)
         return [f'{eqdsk_out_dir}/eq{c}' for c in draw_counts], [dict(bq_count=c) for c in draw_counts]
@@ -99,8 +100,10 @@ def _fake_pipeline(monkeypatch, behaviour):
         if b == 'none':
             return None, {}
         ds = _run_dataset(prof['bq_count'])
-        if prof['bq_count'] == 1:                         # a draw where STRIDE did not run
+        if prof['bq_count'] == 1 or b == 'failed':        # a draw where STRIDE did not run, or ended without output
             ds = ds.sel(code=['rdcon'])
+        if b == 'failed':
+            CODE_FAILED['stride'] = [1]
         if b == 'nzero':                                  # STRIDE run with calc_nzero, RDCON with <(b.grad B)^2>
             ds['nzero'] = (('code', 'nn'), [[np.nan], [2.0]])
             ds['avg_bdotgradB_sq_surf'] = (('nn', 'r'), np.full((ds.sizes['nn'], ds.sizes['r']), 3.0))
@@ -119,6 +122,18 @@ def _fake_pipeline(monkeypatch, behaviour):
 
 def _status(study, uid, c):
     return json.load(open(os.path.join(study, '100', 'tps', uid, 'draws', f'{c}.json')))
+
+
+def test_failed_code_recorded_in_the_draw(study, monkeypatch):
+    """A STRIDE run that ended without its output (CGE's swap test: every draw 'ok' with RDCON only, unseen) is in the
+    draw's record as code_failed, and counted by status; the next draw starts clean."""
+    uid = _record(study, 100, 1500, selected=(2, 3))
+    st.feed(study)
+    _fake_pipeline(monkeypatch, {2: 'failed'})
+    st.run_item(study, f'{uid}.c0')
+    assert _status(study, uid, 2)['status'] == 'ok' and _status(study, uid, 2)['code_failed'] == {'stride': [1]}
+    assert 'code_failed' not in _status(study, uid, 3)
+    assert st.draw_status(study)[0][100]['code_failed'] == 1
 
 
 def test_run_item_statuses_and_retries(study, monkeypatch):

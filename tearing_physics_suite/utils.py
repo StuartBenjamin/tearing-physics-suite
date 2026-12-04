@@ -161,6 +161,7 @@ def work_root():
 CODE_WALL_S = {}  # '<code>_n<n>' (and 'jGPEC_start'): wall seconds of the code runs in this process (parallel: per draw)
 CODE_KILLED = {}  # code: [n] of its runs killed by a signal (e.g. out of memory) in this process (parallel: per draw)
 CODE_SKIPPED = {}  # code: [n] of its runs not started: predicted not to fit the session's memory (also in CODE_KILLED)
+CODE_FAILED = {}  # code: [n] of its runs that ended without their output, not killed (an error stop, a crash)
 
 
 @contextlib.contextmanager
