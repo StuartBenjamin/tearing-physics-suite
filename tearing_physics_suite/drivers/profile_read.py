@@ -127,6 +127,9 @@ def read_IDA_lite(filename, verbose=False, time_idx=None, shot_id=None, extra_ke
             omega_tor_12C6_vals = rotation_xr.omega_tor_12C6.isel(time=time_idx).values
             v_pol_vals = rotation_xr.v_pol.isel(time=time_idx).values
             E_r_vals = rotation_xr.E_r.isel(time=time_idx).values
+            # Signed R B_theta at the outboard midplane, the geometry of E_r: B_theta = -B_Z (IDA's Bpol_midplane)
+            RBtheta_vals = (-(rotation_xr.Rmaj_midplane*rotation_xr.Bpol_midplane).isel(time=time_idx).values
+                            if 'Bpol_midplane' in rotation_xr else None)
 
             # Create splines
             n_e_spline = PchipInterpolator(psi_n_vals, n_e_vals, extrapolate=False)
@@ -136,6 +139,7 @@ def read_IDA_lite(filename, verbose=False, time_idx=None, shot_id=None, extra_ke
             omega_tor_spline = PchipInterpolator(psi_n_vals, omega_tor_12C6_vals, extrapolate=False)
             v_pol_spline = PchipInterpolator(psi_n_vals, v_pol_vals, extrapolate=False)
             Er_spline = PchipInterpolator(psi_n_vals, E_r_vals, extrapolate=False)
+            RBtheta_spline = None if RBtheta_vals is None else PchipInterpolator(psi_n_vals, RBtheta_vals, extrapolate=False)
             species = _species(6, 12)  # n_i = n_e - 6 n_C: deuterium and carbon
             extra_key_vals = [rotation_xr[key].isel(time=time_idx).values for key in extra_keys]
             time_val = rotation_xr.time.values[time_idx]
@@ -169,6 +173,7 @@ def read_IDA_lite(filename, verbose=False, time_idx=None, shot_id=None, extra_ke
         'omega_tor_12C6_spline': omega_tor_spline,
         'v_pol_spline': v_pol_spline,
         'Er_spline': Er_spline,
+        'RBtheta_spline': RBtheta_spline,
         'time': time_val,
         'time_idx': time_idx,
         'omega_splines': {
@@ -253,7 +258,8 @@ def read_bouquet_archive(path, scan_keys=None, selection="selected", eqdsk_out_d
     eqdsk_out_dir : str
         Where to write g-files (required: the archive's directory is a read-only study directory).
     ida_path : str or None
-        IDA-lite file for scalar extras (tau_e_basic, tau_th_basic, ida_extra_keys).
+        IDA-lite file for scalar extras (tau_e_basic, tau_th_basic, ida_extra_keys) and the midplane R B_theta
+        that turns E_r into omega_ExB.
         If None, the archive config's ida_path is used when present. Rotation is
         never taken from IDA.
     ida_extra_keys : list of str or None
@@ -525,7 +531,7 @@ def _bouquet_draw_profiles(prof, attrs, cfg, key, count, ida_extras, meta_data, 
     return out
 
 def _bouquet_ida_extras(cfg, key, ida_path, ida_extra_keys, tol_ms, verbose):
-    """Scalar/profile extras from the IDA file at the scan's time (rotation excluded)."""
+    """Scalar/profile extras, and the midplane R B_theta of its E_r, from the IDA file at the scan's time (rotation excluded)."""
     if ida_path is None and cfg is not None:
         ida_path = (getattr(cfg.source, 'ida_path', None)
                     or getattr(getattr(cfg, 'uncertainty', None), 'ida_path', None))
@@ -558,4 +564,8 @@ def _bouquet_ida_extras(cfg, key, ida_path, ida_extra_keys, tol_ms, verbose):
             if np.ndim(val) > 0 and len(val) == len(psi_n) and np.all(np.isfinite(val)):
                 val = PchipInterpolator(psi_n, val, extrapolate=False)
             extras[name] = val
+        if 'Bpol_midplane' in ida.variables:              # B_theta = -B_Z (IDA's Bpol_midplane) at the outboard midplane
+            rb = -(ida.Rmaj_midplane*ida.Bpol_midplane).isel(time=time_idx).values
+            if rb.shape == psi_n.shape and np.all(np.isfinite(rb)):
+                extras['RBtheta_spline'] = PchipInterpolator(psi_n, rb, extrapolate=False)
     return extras

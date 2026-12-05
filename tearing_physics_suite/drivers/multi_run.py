@@ -263,7 +263,7 @@ def _init_multi_run_worker(worker_id_queue, master_working_dir):
         'master_working_dir': master_working_dir,
     })
 
-_PER_CASE_KEYS = ('Er_spline', 'omega_splines', 'Zeff', 'chi_perp_spline', 'chi_perp_i_spline',
+_PER_CASE_KEYS = ('Er_spline', 'RBtheta_spline', 'omega_splines', 'Zeff', 'chi_perp_spline', 'chi_perp_i_spline',
                   'energy_confinement_time', 'average_ion_mass', 'species')
 
 def _profile_kwargs(profile_dict, kwargs):
@@ -1175,7 +1175,7 @@ class _GridRegistry:
 # 1) Keys to discard entirely (already in the main dataset)
 DROP_KEYS = {
     "ne_spline", "ni_spline", "te_keV_spline", "ti_keV_spline",
-    "Er_spline", "omega_splines", "Zeff"
+    "Er_spline", "RBtheta_spline", "omega_splines", "Zeff"
 }
 
 def _sanitize(name: str) -> str:

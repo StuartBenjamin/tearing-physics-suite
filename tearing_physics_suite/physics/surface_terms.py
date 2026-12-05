@@ -167,7 +167,7 @@ def wc_prefac_m(Wc_prefac, m):
     return Wc_prefac/((2*np.pi)**4*m**2)
 
 
-def mre_terms_on_modes(rdcon_xarray,ni_spline,ne_spline,ti_spline,te_spline,average_ion_mass=2.5,species=None,Coulomb_logarithm=None,eta_fac=1.0,Er_spline=None,omega_splines=None,q_surfs_of_interest=None,psi_surfs_of_interest=None,diamagnetic_rotation_ion_charge=None):
+def mre_terms_on_modes(rdcon_xarray,ni_spline,ne_spline,ti_spline,te_spline,average_ion_mass=2.5,species=None,Coulomb_logarithm=None,eta_fac=1.0,Er_spline=None,omega_splines=None,q_surfs_of_interest=None,psi_surfs_of_interest=None,diamagnetic_rotation_ion_charge=None,RBtheta_spline=None):
     """
     Calculate the MRE terms on modes using the provided xarray data and splines. This just
     deals with values out of rdcon_xarray, and natural flux coordinates. Requires mre_flag & geom_flag='t' (as per default)
@@ -348,7 +348,7 @@ def mre_terms_on_modes(rdcon_xarray,ni_spline,ne_spline,ti_spline,te_spline,aver
     if omega_splines is not None:
         rdcon_xarray = add_rotation(rdcon_xarray,omega_splines=omega_splines)
 
-    rdcon_xarray = add_drift_rotation(rdcon_xarray,diamagnetic_rotation_ion_charge=diamagnetic_rotation_ion_charge,Er_spline=Er_spline)
+    rdcon_xarray = add_drift_rotation(rdcon_xarray,diamagnetic_rotation_ion_charge=diamagnetic_rotation_ion_charge,Er_spline=Er_spline,RBtheta_spline=RBtheta_spline)
     rdcon_xarray = decorrelation_timescales(rdcon_xarray,
                         q_surfs_of_interest=q_surfs_of_interest,
                         psi_surfs_of_interest=psi_surfs_of_interest,

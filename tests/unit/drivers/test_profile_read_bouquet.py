@@ -121,7 +121,8 @@ def test_ida_extras_from_another_clusters_path(tmp_path, monkeypatch):
     import xarray as xr
 
     from tearing_physics_suite.drivers import profile_read
-    ida = xr.Dataset({'tau_e_basic': ('time', [0.1, 0.2]), 'tau_th_basic': ('time', [0.3, 0.4])},
+    ida = xr.Dataset({'tau_e_basic': ('time', [0.1, 0.2]), 'tau_th_basic': ('time', [0.3, 0.4]),
+                      'Rmaj_midplane': (('time', 'psi_n'), [[1.7, 2.3]]*2), 'Bpol_midplane': (('time', 'psi_n'), [[0, -0.3]]*2)},
                      coords={'time': [1000.0, 1500.0], 'psi_n': [0.0, 1.0]})
     (tmp_path / 'ida_lite').mkdir()
     (tmp_path / 'ida_lite' / 'IDA_100_.cdf').touch()
@@ -133,6 +134,7 @@ def test_ida_extras_from_another_clusters_path(tmp_path, monkeypatch):
     monkeypatch.setenv('TPS_PATH_MAP', f'/other/cluster={tmp_path}')
     got = _bouquet_ida_extras(None, '1500', other, None, 1.0, False)
     assert opened == [str(tmp_path / 'ida_lite' / 'IDA_100_.cdf')] and got['IDA_time'] == 1500.0 and got['tau_e_basic'] == 0.2
+    assert got['RBtheta_spline'](1.0) == pytest.approx(0.69)        # B_theta = -B_Z (IDA's Bpol_midplane)
 
 
 def test_dropped_ifile_rebuilt(tmp_path, monkeypatch):

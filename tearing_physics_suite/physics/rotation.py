@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import xarray as xr
 from scipy.interpolate import Akima1DInterpolator, PchipInterpolator
@@ -5,20 +7,26 @@ from scipy.interpolate import Akima1DInterpolator, PchipInterpolator
 from tearing_physics_suite.physics.xr_utils import interp_to_surfaces, like
 
 
-def add_drift_rotation(rdcon_xarray,Er_spline=None,diamagnetic_rotation_ion_charge=None, dont_override_omega_ExB=True):
+def add_drift_rotation(rdcon_xarray,Er_spline=None,diamagnetic_rotation_ion_charge=None, dont_override_omega_ExB=True, RBtheta_spline=None):
     """Compute ion and electron diamagnetic rotation frequencies at all psi_n values.
 
     Calculates omega_i and omega_e from density and temperature gradients.
     If Er_spline is provided, this function computes E x B rotation frequency, unless omega_ExB is already in rdcon_xarray and dont_override_omega_ExB is True.
+    All are toroidal angular frequencies from radial force balance at the outboard midplane (each species' poloidal
+    flow left out): omega_ExB = E_r/(R B_theta), omega_*j = -(dp_j/dR)/(Z_j e n_j R B_theta), with B_theta along
+    theta-hat of right-handed (r, theta, phi), so co-current rotation has the sign of B_theta.
 
     Parameters
     ----------
     rdcon_xarray : xr.Dataset
-        Must contain ne_m3, ni_m3, te_keV, ti_keV, avg_nabla_psi, and psio.
+        Must contain ne_m3, ni_m3, te_keV, ti_keV, and psio.
     Er_spline : 1DSpline or None
         Radial electric field profile in V/m as a function of normalised poloidal flux.
     diamagnetic_rotation_ion_charge : float or None
         Ion charge state for diamagnetic frequency. If None, inferred from on-axis ne/ni.
+    RBtheta_spline : 1DSpline or None
+        Signed R B_theta (T m) at the outboard midplane on psi_n, from the geometry E_r was formed with. Without it,
+        omega_ExB is not computed from Er_spline and omega_i, omega_e take B_theta > 0.
 
     Returns
     -------
@@ -31,8 +39,10 @@ def add_drift_rotation(rdcon_xarray,Er_spline=None,diamagnetic_rotation_ion_char
     ni_values = np.array(rdcon_xarray.ni_m3.values)
     te_values = np.array(rdcon_xarray.te_keV.values)
     ti_values = np.array(rdcon_xarray.ti_keV.values)
-    avg_nablapsi_values = np.array(rdcon_xarray.avg_nabla_psi.values) # <|nabla psi|>
     psio = np.array(rdcon_xarray.psio)
+    RBtheta_values = None if RBtheta_spline is None else np.array(RBtheta_spline(rdcon_xarray.psi_n.values))
+    # |R B_theta| = psio dpsi_n/dR at the outboard midplane, so -(dp/dR)/(Z e n R B_theta) = -sign(B_theta) dp/dpsi_n/(Z e n psio)
+    sign_Btheta = 1.0 if RBtheta_values is None else np.sign(np.nanmedian(RBtheta_values))
     # Single species approximation of ion charge, assuming on-axis density satisfies quasi-neutrality:
     if diamagnetic_rotation_ion_charge is not None:
         zi = diamagnetic_rotation_ion_charge
@@ -51,11 +61,11 @@ def add_drift_rotation(rdcon_xarray,Er_spline=None,diamagnetic_rotation_ion_char
     ti1_values = np.array(ti_spline(rdcon_xarray.psi_n,1))
 
     # Check lengths:
-    assert len(ne_values) == len(rdcon_xarray.psi_n) == len(avg_nablapsi_values)
+    assert len(ne_values) == len(rdcon_xarray.psi_n)
 
     # Diamagnetic drift frequency in radians/s.
-    omega_i_values = -ti_values*1e3*ni1_values/(zi*psio*ni_values)-ti1_values*1e3/(zi*psio) # Units rad/s: Ti, Te in this form have units eV*e/e = J/C = V, psio is in Weber/rad = (V*s)/rad (see Eq. 1 of https://doi.org/10.13182/FST48-968)
-    omega_e_values =  te_values*1e3*ne1_values/(psio*ne_values)   +te1_values*1e3/(psio)    # Units rad/s
+    omega_i_values = sign_Btheta*(-ti_values*1e3*ni1_values/(zi*psio*ni_values)-ti1_values*1e3/(zi*psio)) # Units rad/s: Ti, Te in this form have units eV*e/e = J/C = V, psio is in Weber/rad = (V*s)/rad (see Eq. 1 of https://doi.org/10.13182/FST48-968)
+    omega_e_values = sign_Btheta*( te_values*1e3*ne1_values/(psio*ne_values)   +te1_values*1e3/(psio))   # Units rad/s
 
     # Save values onto xarray:
     rdcon_xarray = rdcon_xarray.assign(
@@ -66,11 +76,11 @@ def add_drift_rotation(rdcon_xarray,Er_spline=None,diamagnetic_rotation_ion_char
     # Calculate ExB rotation if Er_spline is provided, and omega_ExB is not already in rdcon_xarray:
     if (Er_spline is not None) and not ('omega_ExB' in rdcon_xarray and dont_override_omega_ExB):
         Er_values = np.array(Er_spline(rdcon_xarray.psi_n.values))
-        omega_ExB_values = Er_values/(psio*avg_nablapsi_values) # Units rad/s: Er units V/m, avg_nablapsi units 1/m, psio units Weber/rad = (V*s)/rad
-        rdcon_xarray = rdcon_xarray.assign(
-            Er=like(Er_values, rdcon_xarray['psi_n']),                 # Units V/m (assuming Er_spline is in V/m)
-            omega_ExB=like(omega_ExB_values, rdcon_xarray['psi_n'])    # Units rad/s
-        )
+        rdcon_xarray = rdcon_xarray.assign(Er=like(Er_values, rdcon_xarray['psi_n']))   # Units V/m (assuming Er_spline is in V/m)
+        if RBtheta_values is None:
+            warnings.warn("E_r without the midplane R B_theta it was formed with: omega_ExB not computed", stacklevel=2)
+        else:
+            rdcon_xarray = rdcon_xarray.assign(omega_ExB=like(Er_values/RBtheta_values, rdcon_xarray['psi_n']))   # Units rad/s: V/m over T m
 
     # Calculate total rotation frequencies if omega_ExB is present:
     if 'omega_ExB' in rdcon_xarray:

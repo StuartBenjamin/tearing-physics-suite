@@ -38,6 +38,7 @@ def nonlinear_resistive_calculation(eq_filename, ni_spline, ne_spline, te_keV_sp
     diamagnetic_rotation_ion_charge=None,
     # Rotation splines
     Er_spline=None, # Assuming input units of V/m
+    RBtheta_spline=None, # Signed R B_theta (T m) at the outboard midplane, the geometry E_r was formed with
     omega_splines=None, # Dictionary of splines for rotation frequencies in rad/s.
     q_surfs_of_interest=None,
     psi_surfs_of_interest=None,
@@ -122,6 +123,7 @@ def nonlinear_resistive_calculation(eq_filename, ni_spline, ne_spline, te_keV_sp
 
         comb_n_xr, n_pest3_xr, n_input_dict = analyse_with_mre(eq_filename, nn, ni_spline, ne_spline, te_keV_spline, ti_keV_spline,
             Er_spline=Er_spline,
+            RBtheta_spline=RBtheta_spline,
             omega_splines=omega_splines,
             q_surfs_of_interest=q_surfs_of_interest,
             psi_surfs_of_interest=psi_surfs_of_interest,
@@ -445,6 +447,7 @@ def linear_resistive_calculation(eq_filename, nvec = None, test_numerical_stabil
 def analyse_with_mre(eq_filename, nn, ni_spline, ne_spline, te_keV_spline, ti_keV_spline,
         # Rotation splines
         Er_spline=None, # Assuming input units of V/m
+        RBtheta_spline=None, # Signed R B_theta (T m) at the outboard midplane, the geometry E_r was formed with
         omega_splines=None, # Dictionary of splines for rotation frequencies in rad/s.
         q_surfs_of_interest=None,
         psi_surfs_of_interest=None,
@@ -516,7 +519,7 @@ def analyse_with_mre(eq_filename, nn, ni_spline, ne_spline, te_keV_spline, ti_ke
     #########################################################################################################
     # Fill out rdcon_xr with important MRE terms:
     #########################################################################################################
-    rdcon_xr = mre_terms_on_modes(rdcon_xr, ni_spline=ni_spline, ne_spline=ne_spline, ti_spline=ti_keV_spline, te_spline=te_keV_spline, average_ion_mass=average_ion_mass, species=species, Coulomb_logarithm=Coulomb_logarithm, eta_fac=eta_fac, Er_spline=Er_spline, omega_splines=omega_splines, q_surfs_of_interest=q_surfs_of_interest, psi_surfs_of_interest=psi_surfs_of_interest, diamagnetic_rotation_ion_charge=diamagnetic_rotation_ion_charge)
+    rdcon_xr = mre_terms_on_modes(rdcon_xr, ni_spline=ni_spline, ne_spline=ne_spline, ti_spline=ti_keV_spline, te_spline=te_keV_spline, average_ion_mass=average_ion_mass, species=species, Coulomb_logarithm=Coulomb_logarithm, eta_fac=eta_fac, Er_spline=Er_spline, RBtheta_spline=RBtheta_spline, omega_splines=omega_splines, q_surfs_of_interest=q_surfs_of_interest, psi_surfs_of_interest=psi_surfs_of_interest, diamagnetic_rotation_ion_charge=diamagnetic_rotation_ion_charge)
     rdcon_xr = chi_para_lmfp_no_w_on_modes(rdcon_xr)
     rdcon_xr = chi_para_lmfp_noisland_on_modes(rdcon_xr)
     rdcon_xr = chi_para_smfp_on_modes(rdcon_xr)
