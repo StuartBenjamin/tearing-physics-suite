@@ -80,7 +80,9 @@ def add_drift_rotation(rdcon_xarray,Er_spline=None,diamagnetic_rotation_ion_char
         if RBtheta_values is None:
             warnings.warn("E_r without the midplane R B_theta it was formed with: omega_ExB not computed", stacklevel=2)
         else:
-            rdcon_xarray = rdcon_xarray.assign(omega_ExB=like(Er_values/RBtheta_values, rdcon_xarray['psi_n']))   # Units rad/s: V/m over T m
+            # The plasma's sign of B_theta: IDA's B_Z flips sign at the axis point in half the slices (psi_n < 0.013)
+            omega_ExB_values = Er_values/(sign_Btheta*np.abs(RBtheta_values))   # Units rad/s: V/m over T m
+            rdcon_xarray = rdcon_xarray.assign(omega_ExB=like(omega_ExB_values, rdcon_xarray['psi_n']))
 
     # Calculate total rotation frequencies if omega_ExB is present:
     if 'omega_ExB' in rdcon_xarray:
