@@ -17,8 +17,8 @@ def test_exb_from_midplane_RBtheta():
         out = add_drift_rotation(ds, Er_spline=er, RBtheta_spline=PchipInterpolator(psi, s*(0.1 + psi)))
         np.testing.assert_allclose(out.omega_ExB, 1e4*psi/(s*(0.1 + psi)))
         assert np.sign(out.omega_i.sel(psi_n=0.5)) == s and np.sign(out.omega_e.sel(psi_n=0.5)) == -s
-    flipped_axis = PchipInterpolator(psi, np.r_[-0.01, 0.1 + psi[1:]])              # B_Z of the wrong sign on axis
-    er_axis = PchipInterpolator(psi, 1e4*(psi + 0.01))
+    flipped_axis = PchipInterpolator(psi, np.r_[-0.01, 0.1 + psi[1:]])              # IDA's axis B_Z of the wrong sign,
+    er_axis = PchipInterpolator(psi, np.r_[-100.0, 1e4*(0.1 + psi[1:])])           # and its E_r formed with it
     assert np.all(add_drift_rotation(ds, Er_spline=er_axis, RBtheta_spline=flipped_axis).omega_ExB > 0)
     with pytest.warns(UserWarning, match='omega_ExB not computed'):
         out = add_drift_rotation(ds, Er_spline=er)
