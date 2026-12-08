@@ -396,13 +396,14 @@ def _pick(check, r):
 _SIZES = {}  # draw .nc -> {n: (RDCON's mpert, msing)}: the feeder's cache
 
 
-def _need_gib(nc_path, inputs, codes, n=None):
+def _need_gib(nc_path, inputs, codes, n=None, ran=None):
     """Predicted peak (GiB, gpec_common.peak_gib) of running codes ('stride'; 'rdcon': its Delta') on a draw at n
-    (None: all its n), from the draw's RDCON surface pass (mpert, msing) and inputs (nx, delta_mhigh)."""
+    (None: all its n), from the draw's RDCON surface pass (mpert, msing) and inputs (nx, delta_mhigh). ran: the inputs
+    that pass ran with (default inputs); its mpert moves with RDCON's delta_mhigh from those to inputs."""
     import xarray as xr
 
     from tearing_physics_suite.wrappers.gpec_common import peak_gib
-    from tearing_physics_suite.wrappers.gpec_inputs import stride_extra_m
+    from tearing_physics_suite.wrappers.gpec_inputs import rdcon_delta_mhigh, stride_extra_m
     if not codes:
         return 0.0
     if nc_path not in _SIZES:
@@ -411,7 +412,8 @@ def _need_gib(nc_path, inputs, codes, n=None):
         _SIZES[nc_path] = {int(k): (int(rd.mpert.sel(nn=k)), int(rd.psi_n_rational.sel(nn=k).count()))
                            for k in rd.nn.values}
     dm, nx = stride_extra_m(inputs), inputs['nx']
-    sizes = [s for k, s in _SIZES[nc_path].items() if n is None or k in n]
+    shift = rdcon_delta_mhigh(inputs) - rdcon_delta_mhigh(ran or inputs)
+    sizes = [(mp + shift, ms) for k, (mp, ms) in _SIZES[nc_path].items() if n is None or k in n]
     return max([peak_gib('stride', mp + dm, ms) for mp, ms in sizes if 'stride' in codes]
                + [peak_gib('rdcon', mp, ms, nx) for mp, ms in sizes if 'rdcon' in codes], default=0.0)
 
@@ -426,8 +428,8 @@ def _item_need_gib(study, cfg, it):
     else:
         codes = ['rdcon'] if 'rdcon' in check['codes'] else []
         n = (check['flagged_n_only'] and _check_n(it)) or check['nvec']
-    inputs = {**(fq.read_json(path + '.json') or {}).get('inputs', {}), **cfg['tps_kwargs']}
-    return _need_gib(path + '.nc', inputs, codes, n)
+    drawn = (fq.read_json(path + '.json') or {}).get('inputs', {})
+    return _need_gib(path + '.nc', {**drawn, **cfg['tps_kwargs']}, codes, n, ran=drawn or None)
 
 
 def _run_need_gib(study, cfg, it):

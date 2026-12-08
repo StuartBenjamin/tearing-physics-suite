@@ -15,6 +15,7 @@ from tearing_physics_suite.drivers import fsqueue as fq
 from tearing_physics_suite.drivers import multi_run, profile_read
 from tearing_physics_suite.drivers import parallel as st
 from tearing_physics_suite.utils import CODE_FAILED, CODE_KILLED, CODE_SKIPPED
+from tearing_physics_suite.wrappers.gpec_common import peak_gib
 
 
 def _record(study, shot, t_ms, variant='base', status='done', selected=(0, 1, 2, 3, 4)):
@@ -1044,6 +1045,20 @@ def test_item_need_follows_the_studys_inputs(study):
     assert st._item_need_gib(study, cfg, it) == pytest.approx(8.7, abs=0.01)
     cfg['tps_kwargs']['nx'] = 128
     assert st._item_need_gib(study, cfg, it) == pytest.approx(4.9, abs=0.01)
+
+
+def test_item_need_moves_mpert_with_rdcons_delta_mhigh(study):
+    """The draw's mpert is RDCON's at the draw's delta_mhigh (8): with the study now at delta_mhigh_rdcon 16, RDCON
+    runs at mpert + 8 and STRIDE at that + 2*8 - 16."""
+    uid = '100_1500_base'
+    _set_code_check(study, mem_classes=[9, 16, 35, 64])
+    _sized_draw(study, uid, 0, 49, 28, stride_flagged_n=[4])
+    cfg = st.load_config(study)
+    cfg['tps_kwargs']['delta_mhigh_rdcon'] = 16
+    nx = cfg['tps_kwargs'].get('nx', 256)
+    check, fill = dict(shot=100, unit_id=uid, draws=[0]), dict(shot=100, unit_id=uid, draws=[0], fill_n=[4])
+    assert st._item_need_gib(study, cfg, check) == pytest.approx(peak_gib('rdcon', 57, 28, nx))
+    assert st._item_need_gib(study, cfg, fill) == pytest.approx(peak_gib('stride', 57, 28))
 
 
 def test_item_runs_under_its_stored_need(study):

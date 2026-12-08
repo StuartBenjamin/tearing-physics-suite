@@ -564,10 +564,14 @@ def write_rdcon_stride_inputs(working_dir,eq_filename,write_equil_filename='/equ
     return return_dict
 
 
+def rdcon_delta_mhigh(inputs):
+    """RDCON's delta_mhigh: delta_mhigh_rdcon, else the shared one."""
+    return inputs.get('delta_mhigh_rdcon', inputs['delta_mhigh'])
+
+
 def stride_extra_m(inputs):
     """STRIDE's poloidal harmonics beyond RDCON's mpert: STRIDE doubles its delta_mhigh, RDCON does not."""
-    dm = inputs['delta_mhigh']
-    return 2*inputs.get('delta_mhigh_stride', dm) - inputs.get('delta_mhigh_rdcon', dm)
+    return 2*inputs.get('delta_mhigh_stride', inputs['delta_mhigh']) - rdcon_delta_mhigh(inputs)
 
 
 def write_rdcon_in(path, *, nx, pfac, gal_tol, dx1dx2_flag, dx0, dx1, dx2, cutoff, solver, nq, interp_np, restore_uh,
