@@ -71,7 +71,8 @@ def gpec_kwargs(tps_kwargs):
     from tearing_physics_suite.wrappers.gpec_inputs import SHARED_KEYS, write_equil_in, write_rdcon_stride_inputs
     keys = {*inspect.signature(write_rdcon_stride_inputs).parameters, *inspect.signature(write_equil_in).parameters}
     keys -= {'working_dir', 'eq_filename', 'run_rdcon', 'run_stride', 'nn', 'kwargs'}
-    return {k: v for k, v in tps_kwargs.items() if k in keys or k.removesuffix('_stride') in SHARED_KEYS}
+    return {k: v for k, v in tps_kwargs.items()
+            if k in keys or any(k.removesuffix(sfx) in SHARED_KEYS for sfx in ('_stride', '_rdcon'))}
 
 
 # --- one draw ----------------------------------------------------------------------------------

@@ -15,7 +15,7 @@ from tearing_physics_suite.utils import (
 from tearing_physics_suite.wrappers import rdcon as rdcon_wrapper
 from tearing_physics_suite.wrappers import stride as stride_wrapper
 from tearing_physics_suite.wrappers.gpec_common import copy_terminal_output, executable, peak_gib, save_output
-from tearing_physics_suite.wrappers.gpec_inputs import write_rdcon_stride_inputs
+from tearing_physics_suite.wrappers.gpec_inputs import stride_extra_m, write_rdcon_stride_inputs
 
 
 def _default_eq_type(eq_filename, kwargs):
@@ -136,8 +136,8 @@ def GPEC_resistive_calculation(eq_filename, nn, run_rdcon=False, run_stride=Fals
             rdcon_xr, rdcon_ran = rdcon_wrapper.run_rdcon(gpec_dir, working_dir, nn, **run_opts)
     if require_rdcon and run_rdcon and not rdcon_ran:
         raise RuntimeError(f'RDCON failed for n={nn} (require_rdcon)')
-    if run_stride and rdcon_ran and session_mem_gib():     # STRIDE's mpert: RDCON's + delta_mhigh; surfaces RDCON's
-        need = peak_gib('stride', int(rdcon_xr.attrs['mpert']) + rdcon_stride_input_dict['delta_mhigh'],
+    if run_stride and rdcon_ran and session_mem_gib():     # STRIDE's mpert from RDCON's; surfaces RDCON's
+        need = peak_gib('stride', int(rdcon_xr.attrs['mpert']) + stride_extra_m(rdcon_stride_input_dict),
                         rdcon_xr.sizes.get('r', 0))
         if not fits_memory(need):             # not started: it would not fit the session's memory
             for lost in (CODE_KILLED, CODE_SKIPPED):

@@ -402,6 +402,7 @@ def _need_gib(nc_path, inputs, codes, n=None):
     import xarray as xr
 
     from tearing_physics_suite.wrappers.gpec_common import peak_gib
+    from tearing_physics_suite.wrappers.gpec_inputs import stride_extra_m
     if not codes:
         return 0.0
     if nc_path not in _SIZES:
@@ -409,7 +410,7 @@ def _need_gib(nc_path, inputs, codes, n=None):
             rd = ds[['mpert', 'psi_n_rational']].sel(code='rdcon').load()
         _SIZES[nc_path] = {int(k): (int(rd.mpert.sel(nn=k)), int(rd.psi_n_rational.sel(nn=k).count()))
                            for k in rd.nn.values}
-    dm, nx = inputs['delta_mhigh'], inputs['nx']
+    dm, nx = stride_extra_m(inputs), inputs['nx']
     sizes = [s for k, s in _SIZES[nc_path].items() if n is None or k in n]
     return max([peak_gib('stride', mp + dm, ms) for mp, ms in sizes if 'stride' in codes]
                + [peak_gib('rdcon', mp, ms, nx) for mp, ms in sizes if 'rdcon' in codes], default=0.0)

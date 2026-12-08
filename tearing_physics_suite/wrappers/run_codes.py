@@ -165,7 +165,7 @@ def run_resistive_calculation(eq_filename, nn, run_rdcon=True, run_stride=True, 
 
     # Pull truncation and poloidal mode information from GPEC calculations:
     if (run_rdcon and rdcon_ran):
-        m_max = int(np.ceil(rdcon_xr.qmax*nn+delta_mhigh))
+        m_max = int(np.ceil(rdcon_xr.qmax*nn+rdcon_stride_input_dict.get('delta_mhigh_rdcon', delta_mhigh)))
         m_min = int(np.floor(min(rdcon_xr.qmin*nn,0)-4-delta_mlow))
         qlim_actual = max(rdcon_xr.qlim, qlim_actual)
         psilow_actual = min(rdcon_xr.psilow, psilow_actual)

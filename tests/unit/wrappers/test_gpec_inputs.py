@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tearing_physics_suite.wrappers.gpec_inputs import ZEFF_MAX_PTS, write_rdcon_stride_inputs, zeff_dict
+from tearing_physics_suite.wrappers.gpec_inputs import ZEFF_MAX_PTS, stride_extra_m, write_rdcon_stride_inputs, zeff_dict
 
 FIX = Path(__file__).resolve().parents[2] / 'data' / 'fixtures' / 'namelists'
 EQ = 'g147131.02300_DIIID_KEFIT'  # written verbatim into equil.in; no file is read
@@ -101,6 +101,15 @@ def test_stride_only_shared_keys(tmp_path):
     assert 'tol_nr=1e-10\n' in rdcon and 'tol_nr=1e-12\n' in stride
     assert 'singfac_min=0.0001\n' in rdcon and 'singfac_min=2e-05\n' in stride
     assert out['tol_nr'] == 1e-10 and out['tol_nr_stride'] == 1e-12
+
+
+def test_rdcon_only_delta_mhigh(tmp_path):
+    """delta_mhigh_rdcon: RDCON's own delta_mhigh (STRIDE doubles its own, RDCON does not); STRIDE's mpert estimate."""
+    out = write_rdcon_stride_inputs(str(tmp_path), EQ, verbose=False, delta_mhigh=8, delta_mhigh_rdcon=16)
+    rdcon, stride = ((tmp_path / f).read_text() for f in ('rdcon.in', 'stride.in'))
+    assert 'delta_mhigh=16\n' in rdcon and 'delta_mhigh=8\n' in stride
+    assert out['delta_mhigh'] == 8 and out['delta_mhigh_rdcon'] == 16
+    assert stride_extra_m(out) == 0 and stride_extra_m(dict(delta_mhigh=8)) == 8
 
 
 def test_stride_calc_nzero_only_when_on(tmp_path):

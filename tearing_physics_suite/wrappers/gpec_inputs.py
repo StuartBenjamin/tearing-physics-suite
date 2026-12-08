@@ -393,7 +393,8 @@ def write_rdcon_stride_inputs(working_dir,eq_filename,write_equil_filename='/equ
 
     Keyword arguments correspond to RDCON_CONTROL, RDCON_OUTPUT, STRIDE_CONTROL,
     and STRIDE_OUTPUT namelist entries. See inline comments for descriptions.
-    A shared key with the suffix '_stride' (e.g. tol_nr_stride) is written to stride.in only.
+    A shared key with the suffix '_stride' (e.g. tol_nr_stride) is written to stride.in only, one with '_rdcon' to
+    rdcon.in only (delta_mhigh_rdcon: STRIDE and Julia double delta_mhigh, RDCON does not).
 
     Parameters
     ----------
@@ -538,17 +539,19 @@ def write_rdcon_stride_inputs(working_dir,eq_filename,write_equil_filename='/equ
     }
 
     writer_inputs = dict(return_dict)  # before equil.in values (e.g. its use_classic_splines) are merged in
-    # '<key>_stride' sets a shared key for STRIDE only (e.g. tol_nr_stride); rdcon.in keeps <key>
-    stride_only = {k.removesuffix('_stride'): kwargs.pop(k) for k in list(kwargs)
-                   if k.endswith('_stride') and k.removesuffix('_stride') in SHARED_KEYS}
+    # '<key>_stride' / '<key>_rdcon' set a shared key for that code only (e.g. tol_nr_stride); the other keeps <key>
+    stride_only, rdcon_only = ({k.removesuffix(sfx): kwargs.pop(k) for k in list(kwargs)
+                                if k.endswith(sfx) and k.removesuffix(sfx) in SHARED_KEYS}
+                               for sfx in ('_stride', '_rdcon'))
     return_dict.update({f'{k}_stride': v for k, v in stride_only.items()})
+    return_dict.update({f'{k}_rdcon': v for k, v in rdcon_only.items()})
     equil_dict = write_equil_in(working_dir,eq_filename,write_equil_filename=write_equil_filename,eq_type=eq_type,a_wall=a_wall,ishape=ishape,out_ahg2msc=out_ahg2msc,**kwargs)
     #combine the dictionaries
     return_dict.update(equil_dict)
 
     if run_rdcon:
         surface_only = {} if rdcon_delta_prime else dict(gal_flag='f', ode_flag='f', vac_flag='f')
-        write_rdcon_in(working_dir + write_rdcon_filename, **{**writer_inputs, **surface_only})
+        write_rdcon_in(working_dir + write_rdcon_filename, **{**writer_inputs, **rdcon_only, **surface_only})
     if run_stride:
         # rdcon.in forces sing1_flag on with gal_xmin_flag; STRIDE warns about the value RDCON uses.
         stride_sing1 = 't' if (run_rdcon and gal_xmin_flag == 't') else sing1_flag
@@ -559,6 +562,12 @@ def write_rdcon_stride_inputs(working_dir,eq_filename,write_equil_filename='/equ
     # {a_wall, delta_mlow, delta_mhigh, delta_mband, psilow, psihigh, mtheta, mpsi, nx} are useful to optionally pass to PEST3
     #if debug: print(return_dict)
     return return_dict
+
+
+def stride_extra_m(inputs):
+    """STRIDE's poloidal harmonics beyond RDCON's mpert: STRIDE doubles its delta_mhigh, RDCON does not."""
+    dm = inputs['delta_mhigh']
+    return 2*inputs.get('delta_mhigh_stride', dm) - inputs.get('delta_mhigh_rdcon', dm)
 
 
 def write_rdcon_in(path, *, nx, pfac, gal_tol, dx1dx2_flag, dx0, dx1, dx2, cutoff, solver, nq, interp_np, restore_uh,
